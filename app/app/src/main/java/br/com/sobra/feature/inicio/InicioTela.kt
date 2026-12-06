@@ -223,10 +223,14 @@ private fun Saldo(titulo: String, valor: Long, modifier: Modifier, c: AppContain
     }
     if (aberto) {
         val contas = carregador(mes) { c.api.contas(mes) }
+        val compras = carregador(mes) { c.api.transacoes(mes) }
         val parte = if (quem == "eu") pote.saldos.eu else pote.saldos.ela
-        val dividasTotal = if (quem == "eu") pote.dividasDoMes.eu else pote.dividasDoMes.ela
-        val pessoaisTotal = if (quem == "eu") pote.contasPessoais.eu else pote.contasPessoais.ela
-        val outros = parte - valor - dividasTotal - pessoaisTotal
+        val dividasL = contas.dados?.dividas.orEmpty().filter { it.dono == quem }
+        val contasL = contas.dados?.contas.orEmpty().filter { it.dono == quem }
+        val parcelasL = contas.dados?.parcelas.orEmpty().filter { it.dono == quem }
+        val gastosL = compras.dados.orEmpty().filter { it.dono == quem && it.status == "confirmada" && it.competencia == mes && it.data.take(7) == mes }
+        val listado = dividasL.sumOf { it.total } + contasL.sumOf { it.valor } + parcelasL.sumOf { it.valor } + gastosL.sumOf { it.valor }
+        val outros = parte - valor - listado
         AlertDialog(
             onDismissRequest = { aberto = false },
             containerColor = cores.surface,
@@ -235,11 +239,13 @@ private fun Saldo(titulo: String, valor: Long, modifier: Modifier, c: AppContain
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Rotulo("Livre da casa ${Money.format(pote.livreReal)} ÷ 2")
                     LinhaValor("Sua metade do Livre", parte, negrito = true)
-                    contas.dados?.dividas.orEmpty().filter { it.dono == quem }.forEach { d ->
+                    dividasL.forEach { d ->
                         LinhaValor("− ${d.pessoa}${d.descricao?.let { " ($it)" } ?: ""}", -d.total)
                     }
-                    contas.dados?.contas.orEmpty().filter { it.dono == quem }.forEach { ct -> LinhaValor("− ${ct.nome}", -ct.valor) }
-                    if (outros != 0L) LinhaValor("− Metas e gastos pessoais", -outros)
+                    contasL.forEach { ct -> LinhaValor("− ${ct.nome}", -ct.valor) }
+                    parcelasL.forEach { pc -> LinhaValor("− ${pc.descricao} (${pc.rotulo})", -pc.valor) }
+                    gastosL.forEach { g -> LinhaValor("− ${g.estabelecimento}", -g.valor) }
+                    if (outros != 0L) LinhaValor("− Metas e outros", -outros)
                     LinhaValor("Sobra para gastar", valor, negrito = true)
                     Rotulo("Dívidas e gastos pessoais saem só de quem deve; o Livre da casa não muda.")
                 }
