@@ -141,7 +141,9 @@ fun InicioTela(c: AppContainer, mes: String, recarga: Int, ir: (Destino) -> Unit
 
         val atalhos = buildList<Atalho> {
             contas.dados?.let { d ->
-                val pendente = d.contas.filter { it.status != "paga" }.sumOf { it.valor } + d.parcelas.filter { it.status != "paga" }.sumOf { it.valor }
+                // Compra no cartão feita em outro mês e que vence neste entra no "A pagar".
+                val cartao = compras.dados.orEmpty().filter { it.status == "confirmada" && it.data.take(7) < mes }.sumOf { it.valor }
+                val pendente = d.contas.filter { it.status != "paga" }.sumOf { it.valor } + d.parcelas.filter { it.status != "paga" }.sumOf { it.valor } + cartao
                 val pago = d.contas.filter { it.status == "paga" }.sumOf { it.valor } + d.parcelas.filter { it.status == "paga" }.sumOf { it.valor }
                 if (pendente > 0 || pago == 0L) add(Atalho("A pagar", Money.formatInteiro(pendente), cores.alert) { ir(Destino.IrParaAba(Aba.Contas)) })
                 else add(Atalho("Pago", Money.formatInteiro(pago), cores.primary) { ir(Destino.IrParaAba(Aba.Contas)) })

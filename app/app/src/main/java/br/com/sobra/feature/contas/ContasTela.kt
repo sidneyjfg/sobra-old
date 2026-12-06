@@ -81,8 +81,10 @@ fun ContasTela(c: AppContainer, mes: String, aoMudarMes: (String) -> Unit, recar
                 when (filtro) { "Fixas" -> it.tipo == "fixa"; "Dívidas" -> it.tipo == "divida"; "Temporárias" -> it.tipo == "temporaria"; "Parceladas" -> false; else -> true }
             }
             val parcelas = if (filtro == "Todas" || filtro == "Parceladas") r.parcelas else emptyList()
-            val aPagar = contas.filter { it.status != "paga" }.sumOf { it.valor } + parcelas.filter { it.status != "paga" }.sumOf { it.valor }
-            val abertas = contas.count { it.status != "paga" } + parcelas.count { it.status != "paga" }
+            // Compras no cartão de outro mês que vencem neste: a fatura entra no "A pagar".
+            val cartao = if (filtro == "Todas") gastos.dados.orEmpty().filter { it.status == "confirmada" && it.data.take(7) < mes } else emptyList()
+            val aPagar = contas.filter { it.status != "paga" }.sumOf { it.valor } + parcelas.filter { it.status != "paga" }.sumOf { it.valor } + cartao.sumOf { it.valor }
+            val abertas = contas.count { it.status != "paga" } + parcelas.count { it.status != "paga" } + cartao.size
             if (r.dividas.isNotEmpty() && (filtro == "Todas" || filtro == "Dívidas")) {
                 Rotulo("Dívidas que caem neste mês (saem do saldo de quem paga)")
                 Grupo {
@@ -139,7 +141,7 @@ fun ContasTela(c: AppContainer, mes: String, aoMudarMes: (String) -> Unit, recar
                 gastosDoMes.forEach { g ->
                     Linha(
                         titulo = g.estabelecimento, subtitulo = g.data.takeLast(5).split("-").reversed().joinToString("/"),
-                        icone = Icones.Carrinho, dono = g.dono, tag = if (g.status != "confirmada") "A classificar" else null,
+                        icone = Icones.Carrinho, dono = g.dono, tag = if (g.status != "confirmada") "A classificar" else if (g.data.take(7) < mes) "Cartão" else null,
                         valor = Money.format(g.valor), aoTocar = { gastoSel = g },
                     )
                 }
