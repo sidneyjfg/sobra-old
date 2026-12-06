@@ -173,7 +173,12 @@ fun NovaDividaTela(c: AppContainer, aoVoltar: () -> Unit) {
     var cai by remember { mutableStateOf(true) }
     var origem by remember { mutableStateOf(Competencia.anterior(Competencia.atual())) }
     var vence by remember { mutableStateOf(Competencia.atual()) }
+    var mensal by remember { mutableStateOf(false) }
+    var atual by remember { mutableStateOf("1") }
     val v = Money.parse(total)
+    val nTotal = parcelas.toIntOrNull() ?: 0
+    val nAtual = atual.toIntOrNull() ?: 0
+    val parcelasOk = !mensal || (nTotal >= 2 && nAtual in 1..nTotal)
 
     Tela {
         Topo("Nova dívida", aoVoltar)
@@ -182,15 +187,21 @@ fun NovaDividaTela(c: AppContainer, aoVoltar: () -> Unit) {
         CampoTexto(nome, { nome = it }, "Nome (ex.: Pai)")
         Rotulo("Forma")
         Segmentado(listOf("cartao" to "Cartão", "pix" to "Pix"), forma, { forma = it })
-        CampoDinheiro(total, { total = it }, "Valor total")
+        Rotulo("Como é a dívida")
+        Segmentado(listOf("unica" to "Um valor só", "mensal" to "Parcelas por mês"), if (mensal) "mensal" else "unica", { mensal = it == "mensal"; if (mensal) cai = true })
+        CampoDinheiro(total, { total = it }, if (mensal) "Valor de cada parcela" else "Valor total")
         CampoTexto(desc, { desc = it }, "Descrição (opcional)")
-        CampoTexto(parcelas, { parcelas = it.filter { ch -> ch.isDigit() } }, "Parcelas (opcional)", numero = true)
+        CampoTexto(parcelas, { parcelas = it.filter { ch -> ch.isDigit() } }, if (mensal) "Total de parcelas" else "Parcelas (opcional)", numero = true)
+        if (mensal) {
+            CampoTexto(atual, { atual = it.filter { ch -> ch.isDigit() } }, "Parcela do mês abaixo (ex.: 5)", numero = true)
+            Rotulo("Cada parcela, da atual até a última, vira uma dívida em um mês seguinte e sai do saldo de quem paga.")
+        }
         Rotulo("Quem paga")
         Segmentado(listOf("eu" to "Eu", "ela" to "Ela"), dono, { dono = it })
         Rotulo("De qual mês é a dívida")
         SeletorMes(origem, { origem = it })
-        Rotulo("Cai em qual mês? (sai do saldo de quem paga naquele mês)")
-        Segmentado(listOf("sim" to "Cai num mês", "nao" to "Sem mês"), if (cai) "sim" else "nao", { cai = it == "sim" })
+        Rotulo(if (mensal) "Mês da parcela atual" else "Cai em qual mês? (sai do saldo de quem paga naquele mês)")
+        if (!mensal) Segmentado(listOf("sim" to "Cai num mês", "nao" to "Sem mês"), if (cai) "sim" else "nao", { cai = it == "sim" })
         if (cai) SeletorMes(vence, { vence = it })
         exec.aviso?.let { Text(it, color = cores.alert) }
         BotaoPrimario("Salvar", {
@@ -198,8 +209,18 @@ fun NovaDividaTela(c: AppContainer, aoVoltar: () -> Unit) {
                 val existente = c.api.pessoas().firstOrNull { it.tipo == "terceiro" && it.nome.equals(nome.trim(), ignoreCase = true) }
                 if (existente == null) c.api.criarPessoa(nome.trim(), "terceiro")
                 val id = (existente ?: c.api.pessoas().first { it.tipo == "terceiro" && it.nome.equals(nome.trim(), ignoreCase = true) }).id
-                c.api.criarDivida(id, forma, v!!, desc.trim().ifBlank { null }, parcelas.toIntOrNull(), dono, origem, if (cai) vence else null)
+                if (mensal) {
+                    // Uma dívida por mês, da parcela atual até a última; cada uma cai no seu mês.
+                    var mes = vence
+                    for (k in nAtual..nTotal) {
+                        val rotulo = "$k/$nTotal"
+                        c.api.criarDivida(id, forma, v!!, listOfNotNull(desc.trim().ifBlank { null }, rotulo).joinToString(" · "), nTotal, dono, origem, mes)
+                        mes = Competencia.proximo(mes)
+                    }
+                } else {
+                    c.api.criarDivida(id, forma, v!!, desc.trim().ifBlank { null }, parcelas.toIntOrNull(), dono, origem, if (cai) vence else null)
+                }
             }
-        }, habilitado = nome.isNotBlank() && v != null && v > 0 && !exec.ocupado)
+        }, habilitado = nome.isNotBlank() && v != null && v > 0 && parcelasOk && !exec.ocupado)
     }
 }
