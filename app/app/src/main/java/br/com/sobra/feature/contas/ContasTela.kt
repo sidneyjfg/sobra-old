@@ -91,9 +91,10 @@ fun ContasTela(c: AppContainer, mes: String, aoMudarMes: (String) -> Unit, recar
                     r.dividas.forEach { d ->
                         Linha(
                             titulo = d.pessoa,
-                            subtitulo = listOfNotNull(d.descricao, d.origem?.let { "de ${Competencia.rotulo(it)}" }, if (d.dono == "ela") "paga: ela" else "paga: eu").joinToString(" · "),
+                            subtitulo = listOfNotNull(d.descricao, d.origem?.let { "de ${Competencia.rotulo(it)}" }).joinToString(" · "),
                             icone = Icones.Pessoa, tag = if (d.saldo == 0L) "Pago" else null,
                             valor = Money.format(if (d.saldo == 0L) d.total else d.saldo),
+                            dono = d.dono,
                             aoTocar = { pagandoDivida = d },
                         )
                     }
