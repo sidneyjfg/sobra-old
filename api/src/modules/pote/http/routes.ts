@@ -22,7 +22,7 @@ export async function carregarPote(db: Db, mes: string): Promise<SaidaPote> {
     db.query<{ s: number }>(`select coalesce(sum(valor),0) as s from goal_deposits where competencia = $1 and deleted_at is null`, [mes]),
     db.query<{ d: number }>(`select deficit_levado as d from month_closings where competencia = $1`, [mesAnterior(mes)]),
     db.query<{ divisao: Divisao }>(`select divisao from settings where id = 1`),
-    db.query<{ dono: 'eu' | 'ela'; s: number }>(`select dono, sum(total) as s from debts where deleted_at is null and vence = $1 group by dono`, [mes]),
+    db.query<{ dono: 'eu' | 'ela'; s: number }>(`select dono, sum(total) as s from debts where deleted_at is null and coalesce(vence, origem) = $1 group by dono`, [mes]),
   ]);
   return calcularPote({
     competencia: mes,

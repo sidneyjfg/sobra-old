@@ -76,17 +76,17 @@ fun DividasTela(c: AppContainer, mes: String, aoMudarMes: (String) -> Unit, reca
                     Rotulo("Você deve")
                     Text(Money.formatInteiro(abertas.sumOf { it.saldo }), color = cores.ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 }
-                fun sub(d: Divida) = listOfNotNull(d.descricao, d.parcelas?.let { "$it parcelas" }, d.origem?.let { "de ${Competencia.rotulo(it)}" }, d.vence?.let { "cai em ${Competencia.rotulo(it)}" }, if (d.dono == "ela") "dela" else null).joinToString(" · ").ifBlank { null }
+                fun sub(d: Divida) = listOfNotNull(d.descricao, d.parcelas?.let { "$it parcelas" }, d.origem?.let { "de ${Competencia.rotulo(it)}" }, d.vence?.let { "cai em ${Competencia.rotulo(it)}" }).joinToString(" · ").ifBlank { null }
                 if (abertas.isNotEmpty()) Grupo {
                     abertas.forEach { d ->
-                        Linha(titulo = d.pessoa, subtitulo = sub(d), icone = Icones.Pessoa, tag = if (d.forma == "cartao") "Cartão" else "Pix", valor = Money.format(d.saldo), aoTocar = { pagando = d })
+                        Linha(titulo = d.pessoa, subtitulo = sub(d), icone = Icones.Pessoa, tag = if (d.forma == "cartao") "Cartão" else "Pix", valor = Money.format(d.saldo), dono = d.dono, aoTocar = { pagando = d })
                     }
                 }
                 if (pagas.isNotEmpty()) {
                     Rotulo("Pagas (toque para reabrir, editar ou apagar)")
                     Grupo {
                         pagas.forEach { d ->
-                            Linha(titulo = d.pessoa, subtitulo = sub(d), icone = Icones.Pessoa, tag = "Pago", valor = Money.format(d.total), aoTocar = { pagando = d })
+                            Linha(titulo = d.pessoa, subtitulo = sub(d), icone = Icones.Pessoa, tag = "Pago", valor = Money.format(d.total), dono = d.dono, aoTocar = { pagando = d })
                         }
                     }
                 }

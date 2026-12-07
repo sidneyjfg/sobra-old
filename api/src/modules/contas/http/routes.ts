@@ -30,7 +30,7 @@ export const contasRoutes = (db: Db): FastifyPluginAsync => async (app) => {
        where bi.competencia = $1 and b.deleted_at is null order by b.dia_venc, b.nome`, [mes]);
     const dividas = await db.query<any>(
       `select d.id, d.descricao, p.nome as pessoa, d.dono, d.origem, d.vence, d.total, d.saldo from debts d join people p on p.id = d.person_id
-       where d.deleted_at is null and d.vence = $1 order by p.nome, d.created_at`, [mes]);
+       where d.deleted_at is null and coalesce(d.vence, d.origem) = $1 order by p.nome, d.created_at`, [mes]);
     const { planos, parcelas } = await carregarParcelados(db);
     const doMes = parcelas.filter((p) => p.competencia === mes);
     const porPlano = new Map(planos.map((p) => [p.id, p]));
